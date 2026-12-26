@@ -40,6 +40,25 @@ void main() {
     test('некоректний JSON', () {
       expect(() => Lesson.fromJson({'id': 1}), throwsFormatException);
     });
+
+    test('відкидає порожні поля та невідомий тип', () {
+      expect(
+        () =>
+            Lesson.fromJson({...lesson.toJson(), 'subject': '', 'type': 'сем'}),
+        throwsFormatException,
+      );
+    });
+
+    test('відкидає некоректний час і день', () {
+      expect(
+        () => Lesson.fromJson({...lesson.toJson(), 'time': '25:70'}),
+        throwsFormatException,
+      );
+      expect(
+        () => Lesson.fromJson({...lesson.toJson(), 'day': 7}),
+        throwsFormatException,
+      );
+    });
     test('розбір аргументів', () {
       final args = buildParser().parse(['serve', '--port', '9']);
       expect(args.command?.option('port'), equals('9'));
@@ -80,6 +99,46 @@ void main() {
       expect(js.headers['content-type'], contains('application/javascript'));
     });
 
+    test('порожнє тіло і відсутні поля POST повертають 400', () async {
+      expect((await send('POST', '/items', '')).statusCode, equals(400));
+      expect(
+        (await send('POST', '/items', jsonEncode({'id': 'x'}))).statusCode,
+        equals(400),
+      );
+    });
+
+    test('некоректні type, time і day POST повертають 400', () async {
+      expect(
+        (await send(
+          'POST',
+          '/items',
+          jsonEncode({...lesson.toJson(), 'id': 'bad-type', 'type': 'сем'}),
+        )).statusCode,
+        equals(400),
+      );
+      expect(
+        (await send(
+          'POST',
+          '/items',
+          jsonEncode({...lesson.toJson(), 'id': 'bad-time', 'time': '25:70'}),
+        )).statusCode,
+        equals(400),
+      );
+    });
+
+    test('невідомий маршрут повертає 404', () async {
+      expect((await send('GET', '/unknown')).statusCode, equals(404));
+    });
+
+    test('одночасні save серіалізують останній повний стан', () async {
+      final second = {...lesson.toJson(), 'id': '2', 'subject': 'БД'};
+      await Future.wait([
+        storage.save([lesson]),
+        storage.save([lesson, Lesson.fromJson(second)]),
+      ]);
+      expect((await storage.load()).length, equals(2));
+    });
+
     test('завантаження з файлу', () async {
       expect((await storage.load()).length, equals(1));
     });
@@ -114,6 +173,24 @@ void main() {
     test('POST 400', () async {
       expect((await send('POST', '/items', '{')).statusCode, equals(400));
     });
+    test('два одночасні POST зберігають обидва записи', () async {
+      final second = {...lesson.toJson(), 'id': '2', 'subject': 'БД'};
+      final firstResponse = send(
+        'POST',
+        '/items',
+        jsonEncode({...lesson.toJson(), 'id': 'x'}),
+      );
+      final secondResponse = send('POST', '/items', jsonEncode(second));
+
+      final responses = await Future.wait([firstResponse, secondResponse]);
+
+      expect(
+        responses.map((response) => response.statusCode),
+        everyElement(201),
+      );
+      expect((await storage.load()).length, equals(3));
+    });
+
     test('POST 201', () async {
       final body = jsonEncode({...lesson.toJson(), 'id': '2'});
       expect((await send('POST', '/items', body)).statusCode, equals(201));

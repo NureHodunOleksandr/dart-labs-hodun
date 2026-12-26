@@ -16,8 +16,11 @@ class Storage {
   /// Шлях до файлу.
   final String path;
 
+  Future<void> _writeQueue = Future<void>.value();
+
   /// Читає всі заняття; якщо файлу немає, повертає порожній список.
   Future<List<Lesson>> load() async {
+    await _writeQueue;
     final file = File(path);
     if (!await file.exists()) return [];
     return lessonsFromJson(jsonDecode(await file.readAsString()));
@@ -25,9 +28,16 @@ class Storage {
 
   /// Перезаписує файл.
   Future<void> save(List<Lesson> lessons) async {
-    final file = File(path);
-    await file.parent.create(recursive: true);
-    await file.writeAsString(jsonEncode([for (final l in lessons) l.toJson()]));
+    final operation = _writeQueue.then((_) async {
+      final file = File(path);
+      await file.parent.create(recursive: true);
+      await file.writeAsString(
+        jsonEncode([for (final l in lessons) l.toJson()]),
+        flush: true,
+      );
+    });
+    _writeQueue = operation.catchError((Object _) {});
+    return operation;
   }
 }
 

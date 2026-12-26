@@ -68,6 +68,7 @@ Future<Response> _static(Request request, [String? webRoot]) async {
 
 /// Створює обробник запитів із журналюванням.
 Handler buildHandler(Storage storage, {String? webRoot}) {
+  Future<void> postQueue = Future<void>.value();
   final router = Router()
     ..get('/items', (Request request) async {
       final dayText = request.url.queryParameters['day'];
@@ -87,20 +88,27 @@ Handler buildHandler(Storage storage, {String? webRoot}) {
           ? _json(404, {'error': 'Не знайдено'})
           : _json(200, found.first.toJson());
     })
-    ..post('/items', (Request request) async {
-      try {
-        final lesson = Lesson.fromJson(
-          jsonDecode(await request.readAsString()),
-        );
-        final lessons = await storage.load();
-        if (lessons.any((l) => l.id == lesson.id)) {
-          return _json(409, {'error': 'Такий id вже є'});
+    ..post('/items', (Request request) {
+      final operation = postQueue.then((_) async {
+        try {
+          final lesson = Lesson.fromJson(
+            jsonDecode(await request.readAsString()),
+          );
+          final lessons = await storage.load();
+          if (lessons.any((l) => l.id == lesson.id)) {
+            return _json(409, {'error': 'Такий id вже є'});
+          }
+          await storage.save([...lessons, lesson]);
+          return _json(201, lesson.toJson());
+        } on FormatException catch (e) {
+          return _json(400, {'error': e.message});
         }
-        await storage.save([...lessons, lesson]);
-        return _json(201, lesson.toJson());
-      } on FormatException catch (e) {
-        return _json(400, {'error': e.message});
-      }
+      });
+      postQueue = operation.then<void>(
+        (_) {},
+        onError: (Object error, StackTrace stackTrace) {},
+      );
+      return operation;
     });
   Future<Response> apiAndStatic(Request request) async {
     var path = request.url.path;

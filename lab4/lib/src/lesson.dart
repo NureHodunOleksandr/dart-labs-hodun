@@ -22,7 +22,14 @@ class Lesson {
       'time': final String time,
       'room': final String room,
     }
-        when day >= 1 && day <= 6 =>
+        when day >= 1 &&
+            day <= 6 &&
+            id.isNotEmpty &&
+            subject.isNotEmpty &&
+            teacher.isNotEmpty &&
+            room.isNotEmpty &&
+            {'лк', 'пз', 'лб'}.contains(type) &&
+            RegExp(r'^([01]?\d|2[0-3]):[0-5]\d$').hasMatch(time) =>
       Lesson(
         id: id,
         subject: subject,

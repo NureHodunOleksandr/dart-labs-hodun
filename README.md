@@ -50,9 +50,10 @@ dart run bin/lab4.dart help
 | 1 | виконано | 0 issues | успішно: `C:\Temp\lab1-origin.exe` | 3/3 |
 | 2 | виконано | 0 issues | успішно: `C:\Temp\lab2-origin.exe` | 3/3 |
 | 3 | виконано | 0 issues | успішно: `C:\Temp\lab3-origin.exe` | 6/6 |
-| 4 | виконано | 0 issues | успішно: `C:\Temp\lab4-origin.exe` | 13/13 |
+| 4 | виконано | 0 issues | успішно: `C:\Temp\lab4-final.exe` | 20/20 |
 
 Журнали перевірок збережено в `analyze.txt` кожного пакета та у `test.txt` ЛР 1–4.
+Для ЛР 4 фактичний набір містить 20 тестів, зокрема для статичного інтерфейсу, граничної валідації JSON та конкурентних POST.
 
 ## GitHub і доступ
 

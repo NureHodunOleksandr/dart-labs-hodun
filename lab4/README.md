@@ -9,9 +9,9 @@ dart pub get
 dart run bin/lab4.dart fetch --url <адреса data/lessons.json>
 dart run bin/lab4.dart serve --port 8080
 dart run bin/lab4.dart process --file data/lessons.json
-dart run bin/lab4.dart serve --port 8080
 dart analyze
 dart test --reporter expanded
+dart run bin/lab4.dart serve --port 8080
 ```
 
 ## Рішення
@@ -59,4 +59,4 @@ fromJson перевіряє типи зразком; некоректні дан
 
 Оператор `!`, `late` у коді застосунку та `dynamic` не використовуються. `late` є лише в тестах: значення задаються в setUp.
 
-Набір тестів містить перевірки моделі, CLI, Storage, MockClient, маршрутиків і статичних `/`/CSS/JS ресурсів. Поточний фактичний результат: 13 тестів пройдено, 0 провалено.
+Набір тестів містить перевірки моделі, CLI, Storage, MockClient, маршрутиків і статичних `/`/CSS/JS ресурсів. Поточний фактичний результат: 20 тестів пройдено, 0 провалено.

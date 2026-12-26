@@ -1,4 +1,4 @@
 Команда: dart test --reporter expanded
-Результат: 13 тестів пройдено, 0 провалено.
-Сценарії: JSON-модель; некоректний JSON; CLI; корінь вебінтерфейсу; CSS/JS; Storage; countLines; MockClient; HTTP 500; GET filter/404; POST 400/201.
+Результат: 20 тестів пройдено, 0 провалено.
+Сценарії: JSON-модель і граничні поля; CLI; корінь вебінтерфейсу; CSS/JS; Storage і конкурентні save; countLines; MockClient; HTTP 500; GET filter/404/unknown; порожні й некоректні POST; повторні/одночасні POST.
 Підсумок: All tests passed!
