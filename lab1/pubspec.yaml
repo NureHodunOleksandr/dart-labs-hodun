@@ -1,0 +1,5 @@
+name: lab1
+description: Лабораторна 1. Функції та обробка колекцій.
+version: 1.0.0
+environment:
+  sdk: ">=3.13.0 <4.0.0"
