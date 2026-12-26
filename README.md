@@ -1,5 +1,7 @@
 # dart-labs-hodun
 
+[Публічний репозиторій](https://github.com/NureHodunOleksandr/dart-labs-hodun)
+
 Лабораторні роботи з дисципліни «Програмування мовою Dart», 2026 рік.
 
 - Автор: Годун Олександр Васильович
@@ -12,10 +14,10 @@
 
 | ЛР | Пакет | Опис |
 |---|---|---|
-| 1 | [lab1](lab1) | Функції, колекції, рядки й дати |
-| 2 | [lab2](lab2) | Об'єктна модель предметної області |
-| 3 | [lab3](lab3) | Асинхронність, потоки й ізоляти |
-| 4 | [lab4](lab4) | CLI, JSON, файли, HTTP та shelf |
+| 1 | [Лабораторна 1](https://github.com/NureHodunOleksandr/dart-labs-hodun/tree/main/lab1) | Функції, колекції, рядки й дати |
+| 2 | [Лабораторна 2](https://github.com/NureHodunOleksandr/dart-labs-hodun/tree/main/lab2) | Об'єктна модель предметної області |
+| 3 | [Лабораторна 3](https://github.com/NureHodunOleksandr/dart-labs-hodun/tree/main/lab3) | Асинхронність, потоки й ізоляти |
+| 4 | [Лабораторна 4](https://github.com/NureHodunOleksandr/dart-labs-hodun/tree/main/lab4) | CLI, JSON, файли, HTTP та shelf |
 
 ## Запуск із чистого клону
 
