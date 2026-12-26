@@ -54,7 +54,9 @@ dart run bin/lab4.dart help
 
 ## GitHub і доступ
 
-До підтвердження автентифікації GitHub CLI репозиторій не публікується. Приватний репозиторій створюють командою:
+До підтвердження автентифікації GitHub CLI репозиторій не публікується. Фактично перевірено `gh version 2.108.0`; `gh auth status` показує, що обліковий запис не залогінений.
+
+Приватний репозиторій створюють командою:
 
 ```powershell
 gh auth login
@@ -62,6 +64,8 @@ gh repo create dart-labs-hodun --private --source=. --remote=origin --push
 ```
 
 Для відкриття доступу викладачу: GitHub, `Settings` → `Collaborators and teams` → додати викладача з правом `Read` або вище.
+
+Матеріали до захисту: [DEFENSE.md](DEFENSE.md).
 
 ## Невиконані особисті вимоги
 
