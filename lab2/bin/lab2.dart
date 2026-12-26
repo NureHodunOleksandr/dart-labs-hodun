@@ -1,52 +1,31 @@
 import 'package:lab2/lab2.dart';
 
 void main() {
-  final first = Lesson.cached('Бази даних;Петренко Н. В.;лб;4;790;272');
-  final second = Lesson.cached('Бази даних;Петренко Н. В.;лб;4;790;272');
-  print('Кеш: однаковий екземпляр — ${identical(first, second)}');
+  const line = 'Програмування Dart;Баличев М. Д.;лб;3;675;164';
+  final a = Lesson.fromCsv(line);
+  final b = Lesson.fromCsv(line);
+  print('Розмір Set з двох однакових занять: ${{a, b}.length}');
+  print(
+    'cached повертає той самий об’єкт: '
+    '${identical(Lesson.cached(line), Lesson.cached(line))}',
+  );
 
-  final set = <Lesson>{first, second};
-  print('Set розміру ${set.length} завдяки узгодженим == і hashCode');
+  final repo = Repository<Event>()
+    ..add(LessonEvent(a))
+    ..add(const Consultation(3, 900, 'Баличев М. Д.'))
+    ..add(const Exam(1, 540, 'Бази даних'));
 
-  final lessons = <Lesson>[
-    first,
-    Lesson.cached('Програмування Dart;Іваненко О. П.;лк;1;465;287'),
-  ];
-  final repository = Repository<Lesson>()
-    ..add(lessons[0])
-    ..add(lessons[1]);
-  print('items незмінне: ${repository.items.length} елементів');
-  try {
-    repository.items.clear();
-  } on UnsupportedError catch (error) {
-    print('Очікувана відмова зміни items: ${error.message}');
+  for (final event in repo.items) {
+    print('${event.describe()} | пріоритет ${priority(event)}');
   }
+  print('Події середи: ${repo.items.onDay(3).length}');
 
-  final events = <Event>[
-    LessonEvent(lesson: first),
-    Consultation(teacher: 'Іваненко О. П.', day: 4, start: 870),
-    Exam(subject: 'Бази даних', day: 4, start: 600),
-  ];
-  print('Події четвертого дня:');
-  for (final event in events.onDay(4)) {
-    print('${priority(event)} — ${event.describe()}');
-  }
-
-  final (:count, :firstDay, :lastDay) = repository.stats();
-  print('Статистика: count=$count, firstDay=$firstDay, lastDay=$lastDay');
+  final (:count, :firstDay) = repo.stats();
+  print('Усього: $count, перший день: $firstDay');
 
   try {
-    repository.add(
-      const Lesson(
-        subject: 'Конфлікт',
-        teacher: 'Тестовий викладач',
-        type: LessonType.lab,
-        day: 4,
-        start: 790,
-        room: '1',
-      ),
-    );
-  } on StateError catch (error) {
-    print('Накладка: ${error.message}');
+    repo.add(const Exam(3, 675, 'Філософія'));
+  } on StateError catch (e) {
+    print(e.message);
   }
 }

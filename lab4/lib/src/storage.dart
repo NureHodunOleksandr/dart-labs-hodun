@@ -1,55 +1,40 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'lesson.dart';
 
-List<Lesson> lessonsFromJson(Object? json) {
-  if (json is! List<Object?>) {
-    throw const FormatException('Очікується JSON-масив');
-  }
-  return [for (final item in json) Lesson.fromJson(item)];
-}
+/// Файл бази за замовчуванням.
+final defaultDbPath = p.join('data', 'db.json');
 
+/// Зберігає заняття у JSON-файлі.
 class Storage {
+  /// Створює сховище над файлом [path].
   Storage(this.path);
 
+  /// Шлях до файлу.
   final String path;
-  Future<void> _writeQueue = Future<void>.value();
 
+  /// Читає всі заняття; якщо файлу немає, повертає порожній список.
   Future<List<Lesson>> load() async {
-    await _writeQueue;
     final file = File(path);
     if (!await file.exists()) return [];
+    return lessonsFromJson(jsonDecode(await file.readAsString()));
+  }
 
-    final lines = await file
+  /// Перезаписує файл.
+  Future<void> save(List<Lesson> lessons) async {
+    final file = File(path);
+    await file.parent.create(recursive: true);
+    await file.writeAsString(jsonEncode([for (final l in lessons) l.toJson()]));
+  }
+}
+
+/// Рахує рядки великого файлу потоково.
+Future<int> countLines(String path) =>
+    File(path)
         .openRead()
         .transform(utf8.decoder)
         .transform(const LineSplitter())
-        .toList();
-    if (lines.isEmpty) return [];
-    return lessonsFromJson(jsonDecode(lines.join())).toList(growable: false);
-  }
-
-  Future<void> save(List<Lesson> lessons) {
-    final operation = Completer<void>();
-    final previous = _writeQueue;
-    _writeQueue = operation.future;
-
-    return () async {
-      await previous;
-      try {
-        final file = File(path);
-        await file.parent.create(recursive: true);
-        final json = jsonEncode([
-          for (final lesson in lessons) lesson.toJson(),
-        ]);
-        await file.writeAsString(json, flush: true);
-        operation.complete();
-      } catch (error, stackTrace) {
-        operation.completeError(error, stackTrace);
-        rethrow;
-      }
-    }();
-  }
-}
+        .fold(0, (count, _) => count + 1);

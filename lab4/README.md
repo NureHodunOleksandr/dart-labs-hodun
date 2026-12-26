@@ -1,57 +1,47 @@
-# Лабораторна 4. CLI, JSON, файли, HTTP та shelf
+# Лабораторна робота 4: Модульний застосунок: файли, мережа та HTTP-сервіс
 
-Варіант 4 — розклад занять групи. Автор: Годун Олександр Васильонович, ПЗПІ-23-10, ХНУРЕ.
+Варіант 4 — розклад занять групи.
 
-## Структура
+## Запуск
 
-- `lib/lab4.dart` експортує публічний API.
-- `lib/src/lesson.dart` — модель і ручне перетворення JSON.
-- `lib/src/storage.dart` — JSON-файл і потокове читання через `openRead`, `utf8.decoder`, `LineSplitter`.
-- `lib/src/client.dart` — HTTP-клієнт з розрізненням відмов.
-- `lib/src/server.dart` — маршрути shelf.
-- `lib/src/cli.dart` — команди `fetch`, `serve`, `process`.
-- `bin/lab4.dart` викликає `run`.
-
-Потоки: асинхронне читання з декодуванням UTF-8; синхронне перетворення JSON виконується після зібрання рядків, бо цілісний JSON-масив неможливо коректно розібрати частинами.
-
-## Команди
-
-```powershell
-cd lab4
+```
 dart pub get
-dart run bin/lab4.dart help
-dart run bin/lab4.dart process --file=data/db.json --day=4
-dart run bin/lab4.dart serve --host=127.0.0.1 --port=8080 --file=data/db.json
+dart run bin/lab4.dart fetch --url <адреса data/lessons.json>
+dart run bin/lab4.dart serve --port 8080
+dart run bin/lab4.dart process --file data/lessons.json
+dart analyze
+dart test
 ```
 
-У другому терміналі:
+## Рішення
 
-```powershell
-dart run bin/lab4.dart fetch --url=http://127.0.0.1:8080/items --day=4 --save=data/fetched.json
-Invoke-WebRequest http://127.0.0.1:8080/items
-Invoke-WebRequest http://127.0.0.1:8080/items/1
-Invoke-WebRequest http://127.0.0.1:8080/items/99
-Invoke-WebRequest 'http://127.0.0.1:8080/items?day=x'
-```
+### Структура та залежності
 
-## Маршрути
+Логіка міститься в lib/src/, фасад lib/lab4.dart експортує її, а bin/lab4.dart лише викликає run. args розбирає команди, path будує шляхи, http виконує запити, shelf і shelf_router реалізують сервіс. test і lints потрібні тільки під час розробки, тому належать до dev_dependencies.
 
-- `GET /items` і `GET /items?day=4` повертають 200.
-- Нечисловий `day` повертає 400.
-- `GET /items/<id>` повертає 200 або 404.
-- `POST /items` повертає 201, 400 для некоректного тіла і 409 для повторного id.
+### Ручна серіалізація JSON
+
+fromJson перевіряє типи зразком; некоректні дані дають FormatException.
+
+### Файли
+
+Дані зберігаються у data/db.json. Великий файл читається потоково через openRead, utf8.decoder і LineSplitter.
+
+### Мережа та три рівні відмов
+
+Відсутність з’єднання дає ClientException (код 69), неуспішний статус — HttpStatusException (76), некоректне тіло — FormatException (65). Обмеження часу дає TimeoutException (75). Помилки виводяться у stderr. Клієнт передається параметром, тому в тестах його замінює MockClient.
+
+### HTTP-сервіс
+
+Маршрути повертають JSON у UTF-8 з відповідним content-type. 404 означає, що заняття немає, 400 — некоректний запит, 409 — повторний id. logRequests журналює запити.
 
 ## Залежності
 
-`args`, `path`, `http`, `shelf` та `shelf_router` — прямі runtime-залежності; `test` і `lints` — для розробки. Одночасні записи усунено через чергу `_writeQueue` у `Storage`: операції запису виконуються послідовно, а читання чекає черги.
+- args — команди CLI; альтернатива: ручний розбір (більше коду та помилок).
+- path — переносні шляхи; альтернатива: склеювання рядків.
+- http — GET-запити та MockClient; альтернативи: dart:io HttpClient, dio.
+- shelf, shelf_router — сервіс і маршрути; альтернативи: dart:io HttpServer, dart_frog.
+- test — модульні тести (dev).
+- lints — рекомендовані правила аналізатора (dev).
 
-## Перевірка
-
-```powershell
-dart test --reporter expanded
-dart analyze
-dart format --output=none --set-exit-if-changed .
-dart compile exe bin/lab4.dart -o C:\Temp\lab4.exe
-```
-
-Журнали: [results/analyze.txt](results/analyze.txt), [results/test.txt](results/test.txt). Сценарій відео: [DEMO.md](DEMO.md).
+Оператор `!`, `late` у коді застосунку та `dynamic` не використовуються. `late` є лише в тестах: значення задаються в setUp.

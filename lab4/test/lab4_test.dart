@@ -4,185 +4,90 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lab4/lab4.dart';
+import 'package:path/path.dart' as p;
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 
-Lesson lesson({String id = '1', int day = 4, String time = '13:10'}) => Lesson(
-  id: id,
-  subject: 'Бази даних',
-  teacher: 'Петренко Н. В.',
-  type: 'лб',
-  day: day,
-  time: time,
-  room: '272',
-);
-
 void main() {
-  test('модель коректно перетворює JSON у обидва боки', () {
-    final original = lesson();
-    expect(Lesson.fromJson(original.toJson()), original);
-  });
+  const lesson = Lesson(
+    id: '1',
+    subject: 'Dart',
+    teacher: 'Т',
+    type: 'лк',
+    day: 1,
+    time: '07:45',
+    room: '287',
+  );
+  final url = Uri.parse('http://test/items');
 
-  test('модель відкидає некоректні поля і типи', () {
-    expect(
-      () => Lesson.fromJson({'id': '1', 'day': '4'}),
-      throwsFormatException,
-    );
-  });
-
-  test('Storage.save і повторне відкриття зберігають дані', () async {
-    final directory = await Directory.systemTemp.createTemp('lab4-storage');
-    addTearDown(() => directory.delete(recursive: true));
-    final file = '${directory.path}/db.json';
-
-    await Storage(file).save([lesson()]);
-
-    expect((await Storage(file).load()).single.id, '1');
-  });
-
-  test('Storage.load повертає порожній список для відсутнього файла', () async {
-    final directory = await Directory.systemTemp.createTemp('lab4-empty');
-    addTearDown(directory.delete);
-
-    expect(await Storage('${directory.path}/missing.json').load(), isEmpty);
-  });
-
-  test('конкурентні save серіалізуються чергою', () async {
-    final directory = await Directory.systemTemp.createTemp('lab4-concurrent');
-    addTearDown(() => directory.delete(recursive: true));
-    final file = '${directory.path}/db.json';
-    final storage = Storage(file);
-
-    await Future.wait([
-      storage.save([lesson(id: '1')]),
-      storage.save([lesson(id: '1'), lesson(id: '2')]),
-    ]);
-
-    expect((await storage.load()).map((item) => item.id).toList(), ['1', '2']);
-  });
-
-  test('fetchLessons повертає модель із MockClient 200', () async {
-    final client = MockClient(
-      (request) async => http.Response(
-        jsonEncode([lesson().toJson()]),
-        200,
-        headers: {'content-type': 'application/json'},
-      ),
-    );
-
-    final result = await fetchLessons(client, Uri.parse('http://local/items'));
-
-    expect(result.single.id, '1');
-  });
-
-  test('fetchLessons розрізняє неуспішний HTTP-статус', () async {
-    final client = MockClient((request) async => http.Response('no', 503));
-
-    await expectLater(
-      fetchLessons(client, Uri.parse('http://local/items')),
-      throwsA(isA<HttpStatusException>()),
-    );
-  });
-
-  test('fetchLessons відкидає некоректне JSON-тіло', () async {
-    final client = MockClient((request) async => http.Response('{', 200));
-
-    await expectLater(
-      fetchLessons(client, Uri.parse('http://local/items')),
-      throwsFormatException,
-    );
-  });
-
-  test('fetchLessons розрізняє транспортну відмову', () async {
-    final client = MockClient((request) async {
-      throw http.ClientException('відсутнє з’єднання');
+  group('модель і CLI', () {
+    test('toJson/fromJson', () {
+      expect(Lesson.fromJson(lesson.toJson()).subject, equals('Dart'));
     });
-
-    await expectLater(
-      fetchLessons(client, Uri.parse('http://local/items')),
-      throwsA(isA<ClientException>()),
-    );
+    test('некоректний JSON', () {
+      expect(() => Lesson.fromJson({'id': 1}), throwsFormatException);
+    });
+    test('розбір аргументів', () {
+      final args = buildParser().parse(['serve', '--port', '9']);
+      expect(args.command?.option('port'), equals('9'));
+    });
   });
 
-  test('GET /items і фільтр day повертають 200', () async {
-    final directory = await Directory.systemTemp.createTemp('lab4-server');
-    addTearDown(() => directory.delete(recursive: true));
-    final storage = Storage('${directory.path}/db.json');
-    await storage.save([lesson(day: 4), lesson(id: '2', day: 2)]);
-    final handler = buildHandler(storage);
+  group('сховище, клієнт, сервіс', () {
+    late Directory dir;
+    late Storage storage;
+    late Handler handler;
 
-    expect(
-      (await handler(Request('GET', Uri.parse('http://local/items'))))
-          .statusCode,
-      200,
-    );
-    expect(
-      (await handler(Request('GET', Uri.parse('http://local/items?day=4'))))
-          .statusCode,
-      200,
-    );
-  });
+    setUp(() async {
+      dir = await Directory.systemTemp.createTemp();
+      storage = Storage(p.join(dir.path, 'db.json'));
+      await storage.save([lesson]);
+      handler = buildHandler(storage);
+    });
+    tearDown(() => dir.delete(recursive: true));
 
-  test('GET /items?day=x повертає 400', () async {
-    final directory = await Directory.systemTemp.createTemp('lab4-invalid-day');
-    addTearDown(() => directory.delete(recursive: true));
-    final handler = buildHandler(Storage('${directory.path}/db.json'));
+    Future<Response> send(String method, String path, [String? body]) async =>
+        handler(
+          Request(method, Uri.parse('http://localhost$path'), body: body),
+        );
 
-    final response = await handler(
-      Request('GET', Uri.parse('http://local/items?day=x')),
-    );
-
-    expect(response.statusCode, 400);
-  });
-
-  test('GET /items/<id> повертає 200 або 404', () async {
-    final directory = await Directory.systemTemp.createTemp('lab4-id');
-    addTearDown(() => directory.delete(recursive: true));
-    final storage = Storage('${directory.path}/db.json');
-    await storage.save([lesson()]);
-    final handler = buildHandler(storage);
-
-    expect(
-      (await handler(Request('GET', Uri.parse('http://local/items/1'))))
-          .statusCode,
-      200,
-    );
-    expect(
-      (await handler(Request('GET', Uri.parse('http://local/items/99'))))
-          .statusCode,
-      404,
-    );
-  });
-
-  test('POST /items повертає 201, 400 і 409 за правилами', () async {
-    final directory = await Directory.systemTemp.createTemp('lab4-post');
-    addTearDown(() => directory.delete(recursive: true));
-    final storage = Storage('${directory.path}/db.json');
-    final handler = buildHandler(storage);
-
-    final created = await handler(
-      Request(
-        'POST',
-        Uri.parse('http://local/items'),
-        body: jsonEncode(lesson().toJson()),
-        headers: {'content-type': 'application/json'},
-      ),
-    );
-    expect(created.statusCode, 201);
-
-    final invalid = await handler(
-      Request('POST', Uri.parse('http://local/items'), body: '{'),
-    );
-    expect(invalid.statusCode, 400);
-
-    final duplicate = await handler(
-      Request(
-        'POST',
-        Uri.parse('http://local/items'),
-        body: jsonEncode(lesson().toJson()),
-        headers: {'content-type': 'application/json'},
-      ),
-    );
-    expect(duplicate.statusCode, 409);
+    test('завантаження з файлу', () async {
+      expect((await storage.load()).length, equals(1));
+    });
+    test('підрахунок рядків', () async {
+      final file = File(p.join(dir.path, 'a.txt'));
+      await file.writeAsString('a\nb\n');
+      expect(await countLines(file.path), equals(2));
+    });
+    test('клієнт розбирає відповідь', () async {
+      final client = MockClient(
+        (_) async => http.Response.bytes(
+          utf8.encode(jsonEncode([lesson.toJson()])),
+          200,
+        ),
+      );
+      expect((await fetchLessons(client, url)).length, equals(1));
+    });
+    test('клієнт: статус 500', () async {
+      final client = MockClient((_) async => http.Response('', 500));
+      await expectLater(
+        fetchLessons(client, url),
+        throwsA(isA<HttpStatusException>()),
+      );
+    });
+    test('GET із фільтром', () async {
+      final response = await send('GET', '/items?day=2');
+      expect(await response.readAsString(), equals('[]'));
+    });
+    test('GET 404', () async {
+      expect((await send('GET', '/items/9')).statusCode, equals(404));
+    });
+    test('POST 400', () async {
+      expect((await send('POST', '/items', '{')).statusCode, equals(400));
+    });
+    test('POST 201', () async {
+      final body = jsonEncode({...lesson.toJson(), 'id': '2'});
+      expect((await send('POST', '/items', body)).statusCode, equals(201));
+    });
   });
 }

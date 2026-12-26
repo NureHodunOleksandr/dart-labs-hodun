@@ -6,12 +6,13 @@ import 'package:shelf_router/shelf_router.dart';
 import 'lesson.dart';
 import 'storage.dart';
 
-Response _json(int statusCode, Object body) => Response(
-  statusCode,
+Response _json(int status, Object body) => Response(
+  status,
   body: jsonEncode(body),
-  headers: const {'content-type': 'application/json; charset=utf-8'},
+  headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
+/// Створює обробник запитів із журналюванням.
 Handler buildHandler(Storage storage) {
   final router = Router()
     ..get('/items', (Request request) async {
@@ -22,43 +23,30 @@ Handler buildHandler(Storage storage) {
       }
       final lessons = await storage.load();
       return _json(200, [
-        for (final lesson in lessons)
-          if (day == null || lesson.day == day) lesson.toJson(),
+        for (final l in lessons)
+          if (day == null || l.day == day) l.toJson(),
       ]);
     })
     ..get('/items/<id>', (Request request, String id) async {
-      final lessons = await storage.load();
-      for (final lesson in lessons) {
-        if (lesson.id == id) return _json(200, lesson.toJson());
-      }
-      return _json(404, {'error': 'Не знайдено'});
+      final found = (await storage.load()).where((l) => l.id == id);
+      return found.isEmpty
+          ? _json(404, {'error': 'Не знайдено'})
+          : _json(200, found.first.toJson());
     })
     ..post('/items', (Request request) async {
       try {
-        final Lesson lesson;
-        try {
-          final body = (await request.readAsString()).trim().replaceFirst(
-            '\ufeff',
-            '',
-          );
-          lesson = Lesson.fromJson(jsonDecode(body));
-        } on FormatException catch (error) {
-          return _json(400, {'error': error.message});
-        }
-
+        final lesson = Lesson.fromJson(
+          jsonDecode(await request.readAsString()),
+        );
         final lessons = await storage.load();
-        if (lessesIdExists(lessons, lesson.id)) {
-          return _json(409, {'error': 'Повторний id'});
+        if (lessons.any((l) => l.id == lesson.id)) {
+          return _json(409, {'error': 'Такий id вже є'});
         }
         await storage.save([...lessons, lesson]);
         return _json(201, lesson.toJson());
-      } on FormatException catch (error) {
-        return _json(400, {'error': error.message});
+      } on FormatException catch (e) {
+        return _json(400, {'error': e.message});
       }
     });
-
-  return (Request request) async => await router.call(request);
+  return const Pipeline().addMiddleware(logRequests()).addHandler(router.call);
 }
-
-bool lessesIdExists(List<Lesson> lessons, String id) =>
-    lessons.any((lesson) => lesson.id == id);

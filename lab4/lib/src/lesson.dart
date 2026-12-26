@@ -1,4 +1,6 @@
+/// Заняття розкладу.
 class Lesson {
+  /// Створює заняття.
   const Lesson({
     required this.id,
     required this.subject,
@@ -9,14 +11,7 @@ class Lesson {
     required this.room,
   });
 
-  final String id;
-  final String subject;
-  final String teacher;
-  final String type;
-  final int day;
-  final String time;
-  final String room;
-
+  /// Відновлює з JSON; кидає [FormatException] для некоректних даних.
   factory Lesson.fromJson(Object? json) => switch (json) {
     {
       'id': final String id,
@@ -27,14 +22,7 @@ class Lesson {
       'time': final String time,
       'room': final String room,
     }
-        when day >= 1 &&
-            day <= 6 &&
-            id.isNotEmpty &&
-            subject.isNotEmpty &&
-            teacher.isNotEmpty &&
-            room.isNotEmpty &&
-            <String>{'лк', 'пз', 'лб'}.contains(type) &&
-            RegExp(r'^([01]?\d|2[0-3]):[0-5]\d$').hasMatch(time) =>
+        when day >= 1 && day <= 6 =>
       Lesson(
         id: id,
         subject: subject,
@@ -47,6 +35,28 @@ class Lesson {
     _ => throw const FormatException('Некоректне заняття'),
   };
 
+  /// Ідентифікатор.
+  final String id;
+
+  /// Дисципліна.
+  final String subject;
+
+  /// Викладач.
+  final String teacher;
+
+  /// Тип: лк, пз або лб.
+  final String type;
+
+  /// День тижня, 1–6.
+  final int day;
+
+  /// Час початку, ГГ:ХХ.
+  final String time;
+
+  /// Аудиторія.
+  final String room;
+
+  /// Подання для JSON.
   Map<String, Object> toJson() => {
     'id': id,
     'subject': subject,
@@ -56,18 +66,10 @@ class Lesson {
     'time': time,
     'room': room,
   };
-
-  @override
-  bool operator ==(Object other) =>
-      other is Lesson &&
-      other.id == id &&
-      other.subject == subject &&
-      other.teacher == teacher &&
-      other.type == type &&
-      other.day == day &&
-      other.time == time &&
-      other.room == room;
-
-  @override
-  int get hashCode => Object.hash(id, subject, teacher, type, day, time, room);
 }
+
+/// Розбирає JSON-масив занять.
+List<Lesson> lessonsFromJson(Object? json) => switch (json) {
+  final List<Object?> list => list.map(Lesson.fromJson).toList(),
+  _ => throw const FormatException('Очікувався масив'),
+};

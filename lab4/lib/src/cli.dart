@@ -1,129 +1,85 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:http/http.dart' as http;
-import 'package:path/path.dart' as path;
-import 'package:shelf/shelf.dart';
-import 'package:shelf/shelf_io.dart' as shelf_io;
+import 'package:shelf/shelf_io.dart' as io;
 
 import 'client.dart';
 import 'server.dart';
 import 'storage.dart';
 
-String defaultDataPath() =>
-    path.join(Directory.current.path, 'data', 'db.json');
+const _usageError = 64;
 
-Future<int> run(List<String> arguments) async {
-  if (arguments.isEmpty ||
-      arguments.first == 'help' ||
-      arguments.first == '-h') {
-    printHelp();
-    return 0;
+/// Описує команди fetch, serve і process.
+ArgParser buildParser() => ArgParser()
+  ..addFlag('help', abbr: 'h', negatable: false, help: 'Довідка')
+  ..addCommand(
+    'fetch',
+    ArgParser()..addOption('url', help: 'Адреса JSON-масиву занять'),
+  )
+  ..addCommand('serve', ArgParser()..addOption('port', defaultsTo: '8080'))
+  ..addCommand('process', ArgParser()..addOption('file', help: 'Шлях'));
+
+/// Виконує команду; помилки пише в stderr і задає [exitCode].
+Future<void> run(List<String> arguments) async {
+  final parser = buildParser();
+  void usage(String message) {
+    stderr.writeln(
+      '$message\nКоманди: fetch --url, serve --port, '
+      'process --file\n${parser.usage}',
+    );
+    exitCode = _usageError;
   }
 
   try {
-    switch (arguments.first) {
-      case 'fetch':
-        await runFetch(arguments.skip(1).toList());
-      case 'serve':
-        await runServe(arguments.skip(1).toList());
-      case 'process':
-        await runProcess(arguments.skip(1).toList());
-      case _:
-        stderr.writeln('Невідома команда: ${arguments.first}');
-        printHelp();
-        return 64;
+    final args = parser.parse(arguments);
+    final command = args.command;
+    if (args.flag('help')) {
+      print(
+        'Команди: fetch --url, serve --port, process --file\n'
+        '${parser.usage}',
+      );
+      return;
     }
-    return 0;
-  } on ClientException catch (error) {
-    stderr.writeln(error);
-    return 69;
-  } on HttpStatusException catch (error) {
-    stderr.writeln(error);
-    return 76;
-  } on FormatException catch (error) {
-    stderr.writeln('Некоректні дані: ${error.message}');
-    return 65;
-  } on TimeoutException catch (error) {
-    stderr.writeln('TimeoutException: $error');
-    return 75;
-  } on SocketException catch (error) {
-    stderr.writeln('ClientException: $error');
-    return 69;
-  } catch (error) {
-    stderr.writeln(error);
-    return 1;
+    switch (command?.name) {
+      case 'fetch':
+        final url = Uri.tryParse(command?.option('url') ?? '');
+        if (url == null || !url.hasScheme) return usage('Вкажіть --url');
+        final client = http.Client();
+        try {
+          final lessons = await fetchLessons(client, url);
+          await Storage(defaultDbPath).save(lessons);
+          print('Збережено занять: ${lessons.length}');
+        } finally {
+          client.close();
+        }
+      case 'serve':
+        final port = int.tryParse(command?.option('port') ?? '');
+        if (port == null) return usage('Некоректний порт');
+        await io.serve(buildHandler(Storage(defaultDbPath)), 'localhost', port);
+        print('Сервер: http://localhost:$port');
+      case 'process':
+        final file = command?.option('file');
+        if (file == null) return usage('Вкажіть --file');
+        print('Рядків: ${await countLines(file)}');
+      default:
+        usage('Вкажіть команду');
+    }
+  } on FormatException catch (e) {
+    stderr.writeln('Некоректні дані: ${e.message}');
+    exitCode = 65;
+  } on http.ClientException catch (e) {
+    stderr.writeln('Немає з’єднання: ${e.message}');
+    exitCode = 69;
+  } on TimeoutException {
+    stderr.writeln('Сервер не відповів вчасно');
+    exitCode = 75;
+  } on HttpStatusException catch (e) {
+    stderr.writeln(e);
+    exitCode = 76;
+  } on FileSystemException catch (e) {
+    stderr.writeln('Помилка файлу: ${e.message}');
+    exitCode = 74;
   }
-}
-
-Future<void> runFetch(List<String> arguments) async {
-  final parser = ArgParser()
-    ..addOption('url', defaultsTo: 'http://127.0.0.1:8080/items')
-    ..addOption('save', defaultsTo: defaultDataPath())
-    ..addOption('day');
-  final options = parser.parse(arguments);
-  final uri = Uri.parse(options['url'] as String);
-  final dayText = options['day'] as String?;
-  final Uri requestUri = dayText == null
-      ? uri
-      : uri.replace(queryParameters: {'day': dayText});
-
-  final client = http.Client();
-  try {
-    final lessons = await fetchLessons(client, requestUri);
-    await Storage(options['save'] as String).save(lessons);
-    print(jsonEncode([for (final lesson in lessons) lesson.toJson()]));
-  } finally {
-    client.close();
-  }
-}
-
-Future<void> runServe(List<String> arguments) async {
-  final parser = ArgParser()
-    ..addOption('host', defaultsTo: '127.0.0.1')
-    ..addOption('port', defaultsTo: '8080')
-    ..addOption('file', defaultsTo: defaultDataPath());
-  final options = parser.parse(arguments);
-  final host = options['host'] as String;
-  final port = int.tryParse(options['port'] as String);
-  if (port == null || port < 1 || port > 65535) {
-    throw FormatException('Некоректний порт: ${options['port']}');
-  }
-
-  final handler = Pipeline()
-      .addMiddleware(logRequests())
-      .addHandler(buildHandler(Storage(options['file'] as String)));
-  final server = await shelf_io.serve(handler, host, port);
-  print('HTTP-сервіс: http://$host:${server.port}');
-  print('Натисніть Ctrl+C для зупинки');
-  await Completer<void>().future;
-}
-
-Future<void> runProcess(List<String> arguments) async {
-  final parser = ArgParser()
-    ..addOption('file', defaultsTo: defaultDataPath())
-    ..addOption('day');
-  final options = parser.parse(arguments);
-  final lessons = await Storage(options['file'] as String).load();
-  final dayText = options['day'] as String?;
-  if (dayText != null && int.tryParse(dayText) == null) {
-    throw const FormatException('day має бути числом');
-  }
-  final day = dayText == null ? null : int.parse(dayText);
-  final selected = [
-    for (final lesson in lessons)
-      if (day == null || lesson.day == day) lesson,
-  ];
-  print(jsonEncode([for (final lesson in selected) lesson.toJson()]));
-}
-
-void printHelp() {
-  print('''Команди:
-  dart run bin/lab4.dart fetch --url=<URL> --save=<шлях> [--day=<день>]
-  dart run bin/lab4.dart serve --host=127.0.0.1 --port=8080 --file=<шлях>
-  dart run bin/lab4.dart process --file=<шлях> [--day=<день>]
-  dart run bin/lab4.dart help
-''');
 }

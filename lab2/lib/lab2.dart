@@ -1,81 +1,97 @@
+/// Об'єктна модель розкладу занять.
+library;
+
+/// Тип заняття з людською назвою.
 enum LessonType {
+  /// Лекція.
   lecture('лк', 'Лекція'),
+
+  /// Практичне заняття.
   practice('пз', 'Практичне'),
+
+  /// Лабораторна робота.
   lab('лб', 'Лабораторна');
 
   const LessonType(this.code, this.title);
+
+  /// Коротке позначення.
   final String code;
+
+  /// Повна назва.
   final String title;
 
+  /// Знаходить тип за позначенням.
   static LessonType parse(String code) => values.firstWhere(
-    (type) => type.code == code,
+    (t) => t.code == code,
     orElse: () => throw FormatException('Невідомий тип: $code'),
   );
 }
 
+/// Будь-що, що має час у тижні.
 abstract class Scheduled {
+  /// Константний базовий конструктор.
   const Scheduled();
 
+  /// День тижня, 1–6.
   int get day;
+
+  /// Початок у хвилинах від півночі.
   int get start;
 }
 
+/// Порівняння та форматування часу для [Scheduled].
 mixin Timetabled on Scheduled {
+  /// Чи збігається час з [other].
   bool clashesWith(Scheduled other) => day == other.day && start == other.start;
 
+  /// Час початку як ГГ:ХХ.
   String get startText =>
-      '${(start ~/ 60).toString().padLeft(2, '0')}:${(start % 60).toString().padLeft(2, '0')}';
+      '${'${start ~/ 60}'.padLeft(2, '0')}:'
+      '${'${start % 60}'.padLeft(2, '0')}';
 }
 
-class Lesson extends Scheduled with Timetabled {
-  const Lesson({
-    required this.subject,
-    required this.teacher,
-    required this.type,
-    required this.day,
-    required this.start,
-    required this.room,
-  });
+/// Незмінне заняття (первинний конструктор Dart 3.13).
+class const Lesson({
+  /// Дисципліна.
+  required final String subject,
 
-  final String subject;
-  final String teacher;
-  final LessonType type;
-  @override
-  final int day;
-  @override
-  final int start;
-  final String room;
+  /// Викладач.
+  required final String teacher,
 
-  factory Lesson.fromCsv(String line) {
-    final fields = line.split(';').map((field) => field.trim()).toList();
-    if (fields.length != 6) throw const FormatException('Потрібно 6 полів');
-    if (fields.any((field) => field.isEmpty)) {
-      throw const FormatException('Порожнє поле');
-    }
+  /// Тип.
+  required final LessonType type,
 
-    final day = int.tryParse(fields[3]);
-    final start = int.tryParse(fields[4]);
-    if (day == null || day < 1 || day > 6) {
-      throw FormatException('Невірний день: ${fields[3]}');
-    }
-    if (start == null || start < 0 || start > 1439) {
-      throw FormatException('Невірний час: ${fields[4]}');
-    }
+  /// День тижня.
+  @override required final int day,
 
+  /// Початок у хвилинах.
+  @override required final int start,
+
+  /// Аудиторія.
+  required final String room,
+}) extends Scheduled with Timetabled {
+  /// Розбирає рядок `дисципліна;викладач;тип;день;хвилини;аудиторія`.
+  factory fromCsv(String line) {
+    final f = line.split(';');
+    if (f.length != 6) throw const FormatException('Потрібно 6 полів');
     return Lesson(
-      subject: fields[0],
-      teacher: fields[1],
-      type: LessonType.parse(fields[2]),
-      day: day,
-      start: start,
-      room: fields[5],
+      subject: f[0],
+      teacher: f[1],
+      type: LessonType.parse(f[2]),
+      day: int.parse(f[3]),
+      start: int.parse(f[4]),
+      room: f[5],
     );
   }
 
+  /// Повертає однаковий екземпляр для однакових рядків.
+  factory cached(String line) =>
+      _cache.putIfAbsent(line, () => Lesson.fromCsv(line));
+
   static final Map<String, Lesson> _cache = {};
 
-  factory Lesson.cached(String line) =>
-      _cache.putIfAbsent(line, () => Lesson.fromCsv(line));
+  /// Чи це ранкова пара.
+  bool get isMorning => start < 12 * 60;
 
   @override
   bool operator ==(Object other) =>
@@ -89,84 +105,97 @@ class Lesson extends Scheduled with Timetabled {
 
   @override
   int get hashCode => Object.hash(subject, teacher, type, day, start, room);
+
+  @override
+  String toString() => '$subject (${type.code}), день $day, ауд. $room';
 }
 
+/// Подія розкладу.
 sealed class Event extends Scheduled with Timetabled {
-  const Event({required this.day, required this.start});
+  const Event(this.day, this.start);
 
   @override
   final int day;
+
   @override
   final int start;
 
+  /// Опис події.
   String describe();
 }
 
-class LessonEvent extends Event {
-  LessonEvent({required this.lesson})
-    : super(day: lesson.day, start: lesson.start);
+/// Заняття в розкладі.
+final class LessonEvent extends Event {
+  /// Створює подію з [lesson].
+  LessonEvent(this.lesson) : super(lesson.day, lesson.start);
 
+  /// Заняття.
   final Lesson lesson;
 
   @override
-  String describe() => '${lesson.subject}, ${lesson.startText}';
+  String describe() => '$startText $lesson';
 }
 
-class Consultation extends Event {
-  const Consultation({
-    required this.teacher,
-    required super.day,
-    required super.start,
-  });
+/// Консультація.
+final class Consultation extends Event {
+  /// Створює консультацію.
+  const Consultation(super.day, super.start, this.teacher);
 
+  /// Викладач.
   final String teacher;
 
   @override
-  String describe() => 'Консультація з $teacher, $startText';
+  String describe() => '$startText консультація, $teacher';
 }
 
-class Exam extends Event {
-  const Exam({required this.subject, required super.day, required super.start});
+/// Іспит.
+final class Exam extends Event {
+  /// Створює іспит.
+  const Exam(super.day, super.start, this.subject);
 
+  /// Дисципліна.
   final String subject;
 
   @override
-  String describe() => 'Іспит з $subject, $startText';
+  String describe() => '$startText іспит, $subject';
 }
 
+/// Пріоритет події; `default` свідомо відсутній.
 int priority(Event event) => switch (event) {
   Exam() => 3,
-  LessonEvent(lesson: Lesson(type: final type)) when type == LessonType.lab =>
-    2,
+  LessonEvent(lesson: Lesson(type: final t)) when t == LessonType.lab => 2,
   LessonEvent() => 1,
   Consultation() => 0,
 };
 
+/// Корисні операції над подіями.
+extension EventList on Iterable<Event> {
+  /// Події вказаного дня за часом.
+  List<Event> onDay(int day) =>
+      where((e) => e.day == day).toList()
+        ..sort((a, b) => a.start.compareTo(b.start));
+}
+
+/// Сховище подій будь-якого підтипу [Scheduled].
 class Repository<T extends Scheduled> {
   final List<T> _items = [];
 
-  List<T> get items => List<T>.unmodifiable(_items);
+  /// Усі елементи без можливості зміни.
+  List<T> get items => List.unmodifiable(_items);
 
+  /// Додає елемент; кидає [StateError] у разі накладки.
   void add(T item) {
-    if (_items.any(
-      (existing) => existing.day == item.day && existing.start == item.start,
-    )) {
+    if (_items.any((i) => i.day == item.day && i.start == item.start)) {
       throw StateError('Накладка у розкладі');
     }
     _items.add(item);
   }
 
-  ({int count, int firstDay, int lastDay}) stats() {
-    if (_items.isEmpty) {
-      return (count: 0, firstDay: 0, lastDay: 0);
-    }
-    final days = _items.map((item) => item.day).toList()..sort();
-    return (count: _items.length, firstDay: days.first, lastDay: days.last);
-  }
-}
-
-extension EventList on Iterable<Event> {
-  List<Event> onDay(int day) =>
-      where((event) => event.day == day).toList()
-        ..sort((first, second) => first.start.compareTo(second.start));
+  /// Кількість занять і перший день; для порожнього сховища день `null`.
+  ({int count, int? firstDay}) stats() => (
+    count: _items.length,
+    firstDay: _items.isEmpty
+        ? null
+        : _items.map((i) => i.day).reduce((a, b) => a < b ? a : b),
+  );
 }

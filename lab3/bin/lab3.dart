@@ -3,94 +3,130 @@ import 'dart:isolate';
 
 import 'package:lab3/lab3.dart';
 
-const latency = Duration(milliseconds: 500);
-var globalCounter = 0;
-const iterations = 100000;
+/// Лічильник для демонстрації ізоляції пам'яті.
+int globalCounter = 0;
 
-Lesson lesson(String id) => Lesson(
-  id: id,
-  subject: 'Програмування Dart',
-  teacher: 'Іваненко О. П.',
-  day: 1,
-  start: 465,
-);
+const _iterations = 200000000;
 
-Future<void> _ok(String id) async {
-  await Future<void>.delayed(latency);
-}
+Future<String> _ok() => Future.delayed(latency, () => 'успіх');
 
-Future<void> _fail() async {
-  await Future<void>.delayed(latency);
-  throw StateError('контрольована помилка');
-}
+Future<String> _fail() =>
+    Future.delayed(latency, () => throw StateError('збій'));
 
-int heavySum(int count) {
-  var sum = 0;
-  for (var i = 1; i <= count; i++) {
-    sum = (sum + i) % 1000000007;
-  }
-  return sum;
+Stream<int> _withError() async* {
+  yield 1;
+  yield* Stream<int>.error(StateError('помилка в потоці'));
+  yield 3;
 }
 
 Future<void> main() async {
-  final store = LessonStore(delay: latency);
-  await store.save(lesson('1'));
-  print('Збережено: ${await store.load('1') != null}');
+  final store = LessonStore();
+  const a = (id: 'a', subject: 'Dart', day: 1);
+  const b = (id: 'b', subject: 'Бази даних', day: 2);
 
-  print('--- Послідовно');
-  final sequential = Stopwatch()..start();
-  await _ok('1');
-  await _ok('2');
-  await _ok('3');
-  print('Послідовне очікування: ${sequential.elapsedMilliseconds} мс');
+  print('--- Забутий await');
+  // Навмисна помилка для демонстрації.
+  // ignore: unawaited_futures, discarded_futures
+  store.save(a);
+  print('Одразу після save збережено: ${store.contains('a')}');
+  await store.save(b);
+  print('Після очікування: ${store.contains('a')}');
 
-  print('--- Одночасно');
-  final parallel = Stopwatch()..start();
-  await Future.wait([_ok('1'), _ok('2'), _ok('3')]);
-  print('Future.wait: ${parallel.elapsedMilliseconds} мс');
+  print('--- Послідовно і одночасно');
+  final watch = Stopwatch()..start();
+  await _ok();
+  await _ok();
+  await _ok();
+  print('Послідовно: ${watch.elapsedMilliseconds} мс');
+  watch.reset();
+  await Future.wait([_ok(), _ok(), _ok()]);
+  print('Одночасно: ${watch.elapsedMilliseconds} мс');
 
   print('--- Помилки в групі');
   try {
-    await Future.wait([_ok('1'), _fail(), _ok('3')]);
-  } on StateError catch (error) {
-    print('Future.wait: лише ${error.message}');
+    await Future.wait([_ok(), _fail(), _ok()]);
+  } on StateError catch (e) {
+    print('Future.wait: лише ${e.message}');
   }
   try {
-    await (Future<void>.value(), _fail(), Future<void>.value()).wait;
-  } on ParallelWaitError<dynamic, dynamic> catch (error) {
-    print('.wait values: ${error.values}');
-    print('.wait errors: ${error.errors}');
+    await (_ok(), _fail(), _ok()).wait;
+  } on ParallelWaitError catch (e) {
+    print('.wait values: ${e.values}');
+    print('.wait errors: ${e.errors}');
   }
 
   print('--- Неспіймана помилка');
   await runZonedGuarded(() async {
     try {
-      unawaited(_fail());
+      // ignore: unawaited_futures
+      _fail();
       print('try завершився без catch');
     } on StateError {
       print('цей рядок не виконається');
     }
     await Future<void>.delayed(latency * 2);
-  }, (error, _) => print('Перехопила лише зона: $error'));
+  }, (e, _) => print('Перехопила лише зона: $e'));
 
-  print('--- Потік');
-  await for (final item in store.watchAll()) {
-    print('Потік: ${item.id}');
+  print('--- async* і лінивість');
+  final stream = store.watchAll();
+  print('потік створено, підписки ще немає');
+  await for (final lesson in stream) {
+    print(lesson.subject);
   }
 
+  print('--- StreamController і StreamSubscription');
+  final controller = StreamController<String>()
+    ..add('перенесено')
+    ..add('скасовано')
+    ..add('відновлено');
+  final StreamSubscription<String> sub = controller.stream.listen(print);
+  await Future<void>.delayed(latency);
+  try {
+    controller.stream.listen(print);
+  } on StateError catch (e) {
+    print('Друга підписка: ${e.message}');
+  }
+  await sub.cancel();
+
+  print('--- Помилка всередині потоку');
+  try {
+    await for (final v in _withError()) {
+      print('await for: $v');
+    }
+  } on StateError catch (e) {
+    print('await for перервано: ${e.message}');
+  }
+  final done = Completer<void>();
+  _withError().listen(
+    (v) => print('listen: $v'),
+    onError: (Object e) => print('listen onError: $e'),
+    onDone: done.complete,
+    cancelOnError: false,
+  );
+  await done.future;
+
+  print('--- Широкомовний потік і конвеєр');
+  final pipeline = store.changes
+      .where((e) => e.startsWith('saved'))
+      .map((e) => e.toUpperCase())
+      .take(2);
+  final first = pipeline.toList();
+  final second = store.changes.take(2).toList();
+  await store.save(a);
+  await store.save(b);
+  print(await first);
+  print(await second);
+
   print('--- Ізоляти');
-  final stopwatch = Stopwatch()..start();
-  heavySum(iterations);
-  print('У головному ізоляті: ${stopwatch.elapsedMilliseconds} мс');
-  stopwatch
-    ..reset()
-    ..start();
+  watch.reset();
+  heavySum(_iterations);
+  print('У головному ізоляті: ${watch.elapsedMilliseconds} мс');
+  watch.reset();
   await Isolate.run(() {
     globalCounter = 99;
-    return heavySum(iterations);
+    return heavySum(_iterations);
   });
-  print('Через Isolate.run: ${stopwatch.elapsedMilliseconds} мс');
+  print('Через Isolate.run: ${watch.elapsedMilliseconds} мс');
   print('globalCounter у головному ізоляті: $globalCounter');
-
   await store.close();
 }

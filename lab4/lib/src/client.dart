@@ -1,44 +1,31 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
 import 'lesson.dart';
-import 'storage.dart';
 
-class ClientException implements Exception {
-  const ClientException(this.message);
+const _timeout = Duration(seconds: 10);
 
-  final String message;
-
-  @override
-  String toString() => 'ClientException: $message';
-}
-
-class HttpStatusException implements Exception {
-  const HttpStatusException(this.statusCode);
-
-  final int statusCode;
-
-  @override
-  String toString() => 'HttpStatusException: HTTP $statusCode';
-}
-
+/// Завантажує заняття з [url] через переданий [client].
+///
+/// Кидає [http.ClientException] без з'єднання, [HttpStatusException] для
+/// статусу, відмінного від 200, і [FormatException] для некоректного тіла.
 Future<List<Lesson>> fetchLessons(http.Client client, Uri url) async {
-  try {
-    final response = await client.get(url).timeout(const Duration(seconds: 5));
-    if (response.statusCode != 200) {
-      throw HttpStatusException(response.statusCode);
-    }
-    final Object? json = jsonDecode(utf8.decode(response.bodyBytes));
-    return lessonsFromJson(json);
-  } on TimeoutException {
-    rethrow;
-  } on http.ClientException catch (error) {
-    throw ClientException(error.message);
-  } on FormatException {
-    rethrow;
-  } on HttpStatusException {
-    rethrow;
+  final response = await client.get(url).timeout(_timeout);
+  if (response.statusCode != 200) {
+    throw HttpStatusException(response.statusCode);
   }
+  return lessonsFromJson(jsonDecode(utf8.decode(response.bodyBytes)));
+}
+
+/// Неуспішний статус HTTP.
+class HttpStatusException implements Exception {
+  /// Створює виняток для [status].
+  const HttpStatusException(this.status);
+
+  /// Код відповіді.
+  final int status;
+
+  @override
+  String toString() => 'Сервер відповів статусом $status';
 }
