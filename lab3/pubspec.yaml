@@ -1,0 +1,7 @@
+name: lab3
+description: Лабораторна 3. Асинхронна та паралельна обробка даних.
+version: 1.0.0
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+dev_dependencies:
+  test: ^1.25.0
