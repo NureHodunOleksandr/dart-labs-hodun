@@ -1,0 +1,5 @@
+name: lab2
+description: Лабораторна 2. Об'єктна модель предметної області.
+version: 1.0.0
+environment:
+  sdk: ">=3.13.0 <4.0.0"
