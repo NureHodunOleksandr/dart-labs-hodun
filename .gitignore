@@ -1,0 +1,16 @@
+.dart_tool/
+.pub/
+build/
+*.exe
+*.dll
+*.pdb
+*.log
+.local/
+.vscode/
+.idea/
+.env
+.env.*
+secrets/
+**/tmp/
+**/temp/
+submission/
