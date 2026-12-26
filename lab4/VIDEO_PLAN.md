@@ -1,6 +1,10 @@
 # План відео (3–5 хв)
 1. 0:00 — тема, варіант 4, структура bin/ і lib/src/.
-2. 0:30 — `dart run bin/lab4.dart --help`, fetch, process.
-3. 1:30 — serve; GET /items?day=4, /items/1, /items/99, POST з помилкою.
-4. 3:00 — код: Lesson.fromJson, fetchLessons (три відмови), buildHandler.
-5. 4:00 — `dart analyze`, `dart test`, підсумок.
+2. 0:25 — `dart run bin/lab4.dart --help`, fetch і process.
+3. 0:55 — запуск `serve`; показ адреси `http://localhost:8080/`.
+4. 1:25 — показ статистичних карток, пошуку, фільтрації та сортування.
+5. 1:55 — перемикання таблиці й карток, світлої й темної теми.
+6. 2:25 — демонстрація модального вікна та POST-додавання заняття.
+7. 3:05 — GET `/items?day=4`, `/items/1`, `/items/99` і некоректний POST.
+8. 3:35 — пояснення buildHandler, Lesson.fromJson і fetchLessons.
+9. 4:10 — `dart analyze`, `dart test`, підсумок і збереження у db.json.

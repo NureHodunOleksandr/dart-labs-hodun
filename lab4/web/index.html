@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="uk" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <title>Розклад занять</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="Розклад занять">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" role="img"><path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 13h3v3H8z"/></svg>
+        </span>
+        <span>
+          <strong>Розклад занять</strong>
+          <small>ПЗПІ-23-10</small>
+        </span>
+      </a>
+
+      <div class="topbar-actions">
+        <button class="icon-button" id="theme-toggle" type="button" aria-label="Увімкнути темну тему" title="Змінити тему">
+          <svg class="theme-icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg>
+          <svg class="theme-icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.3A8.5 8.5 0 0 1 8.7 4a8.5 8.5 0 1 0 11.3 11.3Z"/></svg>
+        </button>
+        <button class="primary-button" id="open-modal" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Додати заняття</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <section class="stats-grid" aria-label="Підсумки розкладу">
+      <article class="stat-card"><span class="stat-icon blue"><svg viewBox="0 0 24 24"><path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/></svg></span><span><small>Усього занять</small><strong id="stat-total">—</strong></span></article>
+      <article class="stat-card"><span class="stat-icon violet"><svg viewBox="0 0 24 24"><path d="m4 19 8-15 8 15M7 14h10"/></svg></span><span><small>Дисциплін</small><strong id="stat-subjects">—</strong></span></article>
+      <article class="stat-card"><span class="stat-icon cyan"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span><span><small>Викладачів</small><strong id="stat-teachers">—</strong></span></article>
+      <article class="stat-card"><span class="stat-icon amber"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span><small>Сьогодні</small><strong id="stat-today">—</strong></span></article>
+    </section>
+
+    <section class="workspace">
+      <div class="toolbar">
+        <label class="search-box" for="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
+          <input id="search" type="search" placeholder="Пошук за дисципліною, викладачем або аудиторією">
+        </label>
+
+        <div class="toolbar-controls">
+          <label class="select-control">
+            <span>День</span>
+            <select id="day-filter">
+              <option value="">Усі дні</option>
+              <option value="1">Понеділок</option>
+              <option value="2">Вівторок</option>
+              <option value="3">Середа</option>
+              <option value="4">Четвер</option>
+              <option value="5">П’ятниця</option>
+              <option value="6">Субота</option>
+            </select>
+          </label>
+          <label class="select-control">
+            <span>Тип</span>
+            <select id="type-filter">
+              <option value="">Усі типи</option>
+              <option value="лк">Лекція</option>
+              <option value="пз">Практичне</option>
+              <option value="лб">Лабораторне</option>
+            </select>
+          </label>
+          <label class="select-control">
+            <span>Час</span>
+            <select id="sort-filter">
+              <option value="asc">Раніше спочатку</option>
+              <option value="desc">Пізніше спочатку</option>
+            </select>
+          </label>
+          <button class="icon-button" id="clear-filters" type="button" title="Очистити фільтри" aria-label="Очистити фільтри">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/><path d="M5 4 19 20"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Навчальний тиждень</p>
+          <h1>Розклад занять</h1>
+        </div>
+        <div class="view-switcher" role="group" aria-label="Вигляд">
+          <button type="button" data-view="table" class="active" aria-label="Табличний вигляд" title="Таблиця">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M9 5v14"/></svg>
+          </button>
+          <button type="button" data-view="cards" aria-label="Вигляд картками" title="Картки">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="loading" class="loading-state" aria-live="polite">
+        <span></span><span></span><span></span>
+      </div>
+      <div id="error-state" class="empty-state hidden" role="alert">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 17h.01"/></svg>
+        <h2>Не вдалося завантажити розклад</h2>
+        <p>Перевірте, чи запущено сервер за адресою localhost:8080.</p>
+        <button type="button" id="retry" class="secondary-button">Повторити</button>
+      </div>
+      <div id="empty-state" class="empty-state hidden">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M9 13h6M9 17h4"/></svg>
+        <h2>Занять не знайдено</h2>
+        <p>Змініть параметри пошуку або очищення фільтрів.</p>
+      </div>
+
+      <div id="schedule-content"></div>
+    </section>
+  </main>
+
+  <dialog id="lesson-modal">
+    <form id="lesson-form" method="dialog">
+      <div class="modal-header">
+        <div><p class="eyebrow">Новий запис</p><h2>Додати заняття</h2></div>
+        <button type="button" class="icon-button" id="close-modal" aria-label="Закрити">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="form-grid">
+        <label class="field field-wide"><span>Назва дисципліни</span><input name="subject" required maxlength="100" placeholder="Наприклад, Програмування Dart"></label>
+        <label class="field field-wide"><span>Викладач</span><input name="teacher" required maxlength="100" placeholder="Прізвище та ініціали"></label>
+        <label class="field"><span>Тип заняття</span><select name="type" required><option value="лк">Лекція</option><option value="пз">Практичне заняття</option><option value="лб">Лабораторна робота</option></select></label>
+        <label class="field"><span>День тижня</span><select name="day" required><option value="1">Понеділок</option><option value="2">Вівторок</option><option value="3">Середа</option><option value="4">Четвер</option><option value="5">П’ятниця</option><option value="6">Субота</option></select></label>
+        <label class="field"><span>Час початку</span><input name="time" type="time" required></label>
+        <label class="field"><span>Аудиторія</span><input name="room" required maxlength="30" placeholder="Наприклад, 287"></label>
+      </div>
+      <div id="form-error" class="form-error hidden" role="alert"></div>
+      <div class="modal-actions">
+        <button type="button" class="secondary-button" id="cancel-modal">Скасувати</button>
+        <button type="submit" class="primary-button" id="submit-button"><span>Зберегти заняття</span></button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>
+    <span id="toast-text">Заняття додано</span>
+  </div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

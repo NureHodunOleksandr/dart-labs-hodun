@@ -8,6 +8,19 @@ import 'package:path/path.dart' as p;
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 
+String findWebRoot() {
+  var directory = Directory.current;
+  while (true) {
+    final direct = p.join(directory.path, 'web');
+    if (Directory(direct).existsSync()) return direct;
+    final nested = p.join(directory.path, 'lab4', 'web');
+    if (Directory(nested).existsSync()) return nested;
+    if (directory.parent.path == directory.path) break;
+    directory = directory.parent;
+  }
+  throw StateError('Не знайдено каталог web');
+}
+
 void main() {
   const lesson = Lesson(
     id: '1',
@@ -42,7 +55,7 @@ void main() {
       dir = await Directory.systemTemp.createTemp();
       storage = Storage(p.join(dir.path, 'db.json'));
       await storage.save([lesson]);
-      handler = buildHandler(storage);
+      handler = buildHandler(storage, webRoot: findWebRoot());
     });
     tearDown(() => dir.delete(recursive: true));
 
@@ -50,6 +63,22 @@ void main() {
         handler(
           Request(method, Uri.parse('http://localhost$path'), body: body),
         );
+
+    test('кореневий маршрут віддає вебінтерфейс', () async {
+      final response = await send('GET', '/');
+      expect(response.statusCode, equals(200));
+      expect(response.headers['content-type'], contains('text/html'));
+      expect(await response.readAsString(), contains('Розклад занять'));
+    });
+
+    test('статичні CSS і JavaScript доступні', () async {
+      final css = await send('GET', '/css/style.css');
+      final js = await send('GET', '/js/app.js');
+      expect(css.statusCode, equals(200));
+      expect(js.statusCode, equals(200));
+      expect(css.headers['content-type'], contains('text/css'));
+      expect(js.headers['content-type'], contains('application/javascript'));
+    });
 
     test('завантаження з файлу', () async {
       expect((await storage.load()).length, equals(1));

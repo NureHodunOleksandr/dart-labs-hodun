@@ -36,7 +36,7 @@ foreach ($lab in 'lab1','lab2','lab3','lab4') {
 dart run lab1/bin/lab1.dart
 dart run lab2/bin/lab2.dart
 dart run lab3/bin/lab3.dart
-dart test lab3/test lab4/test --reporter expanded
+dart test lab1/test lab2/test lab3/test lab4/test --reporter expanded
 cd lab4
 dart run bin/lab4.dart help
 ```
@@ -50,7 +50,7 @@ dart run bin/lab4.dart help
 | 1 | виконано | 0 issues | успішно: `C:\Temp\lab1-origin.exe` | 3/3 |
 | 2 | виконано | 0 issues | успішно: `C:\Temp\lab2-origin.exe` | 3/3 |
 | 3 | виконано | 0 issues | успішно: `C:\Temp\lab3-origin.exe` | 6/6 |
-| 4 | виконано | 0 issues | успішно: `C:\Temp\lab4-origin.exe` | 11/11 |
+| 4 | виконано | 0 issues | успішно: `C:\Temp\lab4-origin.exe` | 13/13 |
 
 Журнали перевірок збережено в `analyze.txt` кожного пакета та у `test.txt` ЛР 1–4.
 
